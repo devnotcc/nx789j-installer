@@ -228,6 +228,19 @@ dotnet publish src/NxInstaller.App -c Release -r win-x64 -p:Platform=x64 -o arti
 The release build is one trimmed, compressed exe (about 58 MB). Package specs for `nxcli pack`
 are in `packaging/`.
 
+## Credits
+
+- @SYXZ (某贼), for the [ZTE Family Toolbox](https://xdaforums.com/t/red-magic-11-pro-guide-bootloader-unlock-free-also-support-rm10-pad3pro-z70u-z80u-unlock-zte-family-toolbox.4780930/)
+  — the free bootloader unlock, and the Qualcomm EDL tools the installer drives but can't ship.
+- The [Evolution X](https://github.com/Evolution-X) and [LineageOS](https://github.com/LineageOS)
+  teams, [Team Win](https://github.com/TeamWin) (TWRP) and reminon (recovery tree), and the
+  [Debian](https://www.debian.org) and [KDE](https://kde.org) projects — the systems this installs.
+- Google, for AOSP `platform-tools` (`adb`/`fastboot`), and Qualcomm for the EDL/firehose stack.
+
+None of those tools or images are bundled here; each keeps its own terms (see License below).
+
+If something is credited wrong, please open an issue.
+
 ## License
 
 GPL-3.0-or-later (see [LICENSE](LICENSE)). The Qualcomm EDL tools, firehose loader, Google
