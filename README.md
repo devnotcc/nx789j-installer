@@ -83,9 +83,9 @@ Each OS has a step-by-step manual install with the same EDL tools, in its own re
 
 | Package | Status |
 |---|---|
-| **[Evolution X](https://github.com/devnotcc/nx789j-evox)** 16 (KernelSU-Next + SUSFS kernel, optional TWRP) | released, installed and in daily use on a phone |
+| **[Evolution X](https://github.com/devnotcc/nx789j-evox)** 12.5 / Android 17 (KernelSU-Next + SUSFS kernel, optional TWRP) | released, installed and tested on a phone |
 | **[TWRP](https://github.com/devnotcc/nx789j-twrp)** recovery on its own | released |
-| **[LineageOS](https://github.com/devnotcc/nx789j-lineageos)** 23.2, with or without Google apps | released, not yet tested on a phone |
+| **[LineageOS](https://github.com/devnotcc/nx789j-lineageos)** 24.0 / Android 17, with or without Google apps | released |
 | **Debian 13 + KDE Plasma** (on top of Evolution X or LineageOS) | released |
 
 Evolution X 16.0-20261106.2 brings DTS speaker tuning that switches itself off while Bluetooth

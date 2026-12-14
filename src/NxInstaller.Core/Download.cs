@@ -13,7 +13,11 @@ public static class Download
     public static async Task ToFileAsync(HttpClient http, string url, string dest, string? sha256,
         IProgress<double>? progress = null, CancellationToken ct = default)
     {
-        if (sha256 is not null && File.Exists(dest) && await Sha256FileAsync(dest, ct) == sha256) return;
+        if (sha256 is not null && File.Exists(dest) && await Sha256FileAsync(dest, ct) == sha256)
+        {
+            progress?.Report(1.0);
+            return;
+        }
         var part = dest + ".part";
         var have = File.Exists(part) ? new FileInfo(part).Length : 0;
 
@@ -29,12 +33,21 @@ public static class Download
         {
             var buf = new byte[1 << 20];
             var done = have;
+            var lastReportMs = 0L;
             int n;
             while ((n = await src.ReadAsync(buf, ct)) > 0)
             {
                 await dst.WriteAsync(buf.AsMemory(0, n), ct);
                 done += n;
-                if (total is > 0) progress?.Report((double)done / total.Value);
+                if (total is > 0 && progress is not null)
+                {
+                    var now = Environment.TickCount64;
+                    if (done >= total.Value || now - lastReportMs >= 100)
+                    {
+                        lastReportMs = now;
+                        progress.Report((double)done / total.Value);
+                    }
+                }
             }
         }
 

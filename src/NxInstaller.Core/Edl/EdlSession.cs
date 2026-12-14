@@ -245,10 +245,52 @@ public sealed class EdlSession(EdlTools tools, ProcessRunner run, Log log, strin
         return path;
     }
 
+    internal static bool RebootDisconnectedPort(string? currentPort, string? expectedPort) =>
+        expectedPort is not null && !string.Equals(currentPort, expectedPort, StringComparison.OrdinalIgnoreCase);
+
     public async Task ResetAsync(CancellationToken ct)
     {
-        // a reboot writes nothing, and skipping it in a dry run would leave the phone sitting in EDL
-        await SendAsync("""<power DelayInSeconds="0" value="reset" />""", "reboot", ct);
+        // a reboot writes nothing, and skipping it in a dry run would leave the phone sitting in EDL.
+        // Use qcedlcmdhelper first (handles ZTE's firehose reset ACK cleanly without hanging on COM disconnect);
+        // fall back to fh_loader if the device is still on the same COM port. If the 9008 port disappears
+        // after sending <power value="reset"/>, the phone has already rebooted even if the tool reports a read error.
+        var xmlPath = Path.Combine(workDir, $"reset-{Guid.NewGuid():N}.xml");
+        try
+        {
+            await File.WriteAllTextAsync(xmlPath, """<?xml version="1.0" encoding="UTF-8" ?><data><power value="reset"/></data>""", ct);
+            var r = await run.RunAsync(tools.CmdHelper, ["-p", $"COM{Port}", "-m", "xml", "-f", xmlPath],
+                TimeSpan.FromSeconds(15), ct: ct, quiet: true);
+            if (r.Ok)
+            {
+                log.Debug("EDL ok: reboot");
+                return;
+            }
+            await Task.Delay(1500, ct);
+            if (RebootDisconnectedPort(FindPort(), Port))
+            {
+                log.Info("EDL port disconnected after reset (phone is restarting)");
+                return;
+            }
+        }
+        finally
+        {
+            try { File.Delete(xmlPath); } catch (IOException) { }
+        }
+
+        try
+        {
+            await SendAsync("""<power DelayInSeconds="0" value="reset" />""", "reboot", ct, timeout: TimeSpan.FromSeconds(20));
+        }
+        catch (EdlException)
+        {
+            await Task.Delay(1500, ct);
+            if (RebootDisconnectedPort(FindPort(), Port))
+            {
+                log.Info("EDL port disconnected after reset (phone is restarting)");
+                return;
+            }
+            throw;
+        }
     }
 
     async Task SendAsync(string body, string what, CancellationToken ct, string? searchDir = null, bool isFullXml = false, TimeSpan? timeout = null)

@@ -16,10 +16,15 @@ public sealed partial class InstallPage : Page, IWizardPage
     enum Phase { Ready, Running, Succeeded, Failed }
 
     readonly AppServices _app = AppServices.Current;
+    readonly object _uiLock = new();
     readonly StringBuilder _log = new();
     Phase _phase = Phase.Ready;
     CancellationTokenSource? _cts;
     double _progress;
+    string _pendingTitle = "";
+    double _pendingProgress;
+    int _stepFlushQueued;
+    int _logFlushQueued;
     bool _checking;
     List<Check>? _checks;
 
@@ -90,9 +95,9 @@ public sealed partial class InstallPage : Page, IWizardPage
         };
         var serial = _app.Phone.Mode == PhoneMode.Android ? _app.Phone.Serial : null;
         var installer = new Installer(_app.Log, _app.Run, _app.Adb, _app.EdlTools);
-        installer.Step += st => DispatcherQueue.TryEnqueue(() => SetStep(st.Title, st.Progress));
+        installer.Step += st => EnqueueStep(st.Title, st.Progress);
         var linux = new LinuxInstaller(_app.Log, _app.Adb);
-        linux.Step += st => DispatcherQueue.TryEnqueue(() => SetStep(st.Title, st.Progress));
+        linux.Step += st => EnqueueStep(st.Title, st.Progress);
         var lo = _app.IsLinux ? new LinuxOptions
         {
             // a test run needs no password; it uploads nothing
@@ -104,7 +109,7 @@ public sealed partial class InstallPage : Page, IWizardPage
         } : null;
         var family = _app.CurrentFamily;
         var post = new PostInstallCheck(_app.Log, _app.Adb);
-        post.Status += s => DispatcherQueue.TryEnqueue(() => SetStep(s, 1.0));
+        post.Status += s => EnqueueStep(s, 1.0);
         _checks = null;
 
         try
@@ -125,7 +130,7 @@ public sealed partial class InstallPage : Page, IWizardPage
             {
                 // the install is done; from here a cancel only skips looking at the result
                 _checking = true;
-                DispatcherQueue.TryEnqueue(() => SetStep("Checking the install", 1.0));
+                EnqueueStep("Checking the install", 1.0);
                 try { _checks = await Task.Run(check); }
                 catch (OperationCanceledException) { _checks = [new("Check", CheckState.Warn, "Skipped. The install itself finished.")]; }
                 catch (Exception e)
@@ -160,6 +165,31 @@ public sealed partial class InstallPage : Page, IWizardPage
             _cts = null;
         }
         Show();
+    }
+
+    void EnqueueStep(string title, double p)
+    {
+        lock (_uiLock)
+        {
+            _pendingTitle = title;
+            _pendingProgress = p;
+        }
+        if (Interlocked.Exchange(ref _stepFlushQueued, 1) != 0) return;
+        if (!DispatcherQueue.TryEnqueue(FlushStep))
+            Interlocked.Exchange(ref _stepFlushQueued, 0);
+    }
+
+    void FlushStep()
+    {
+        Interlocked.Exchange(ref _stepFlushQueued, 0);
+        string title;
+        double p;
+        lock (_uiLock)
+        {
+            title = _pendingTitle;
+            p = _pendingProgress;
+        }
+        SetStep(title, p);
     }
 
     void SetStep(string title, double p)
@@ -268,12 +298,21 @@ public sealed partial class InstallPage : Page, IWizardPage
     void Log_Line(LogLevel level, string message)
     {
         if (level == LogLevel.Debug) return;
-        DispatcherQueue.TryEnqueue(() =>
-        {
+        lock (_uiLock)
             _log.AppendLine(level >= LogLevel.Warn ? $"{level}: {message}" : message);
-            LogText.Text = _log.ToString();
-            LogScroll.ChangeView(null, LogScroll.ScrollableHeight + 100, null, true);
-        });
+        if (Interlocked.Exchange(ref _logFlushQueued, 1) != 0) return;
+        if (!DispatcherQueue.TryEnqueue(FlushLog))
+            Interlocked.Exchange(ref _logFlushQueued, 0);
+    }
+
+    void FlushLog()
+    {
+        Interlocked.Exchange(ref _logFlushQueued, 0);
+        string text;
+        lock (_uiLock)
+            text = _log.ToString();
+        LogText.Text = text;
+        LogScroll.ChangeView(null, LogScroll.ScrollableHeight + 100, null, true);
     }
 
     void OpenLog_Click(object sender, RoutedEventArgs e)
