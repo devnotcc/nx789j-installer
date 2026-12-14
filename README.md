@@ -228,6 +228,10 @@ dotnet publish src/NxInstaller.App -c Release -r win-x64 -p:Platform=x64 -o arti
 The release build is one trimmed, compressed exe (about 58 MB). Package specs for `nxcli pack`
 are in `packaging/`.
 
+## Support & Community
+
+- Telegram: [t.me/redmagic10pro](https://t.me/redmagic10pro) — not owned by me, but I will be active there for support and questions.
+
 ## Credits
 
 - @SYXZ (某贼), for the [ZTE Family Toolbox](https://xdaforums.com/t/red-magic-11-pro-guide-bootloader-unlock-free-also-support-rm10-pad3pro-z70u-z80u-unlock-zte-family-toolbox.4780930/)
