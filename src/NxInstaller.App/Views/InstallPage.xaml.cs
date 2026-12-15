@@ -58,7 +58,7 @@ public sealed partial class InstallPage : Page, IWizardPage
 
     async Task<bool> ConfirmAsync()
     {
-        var erase = _app.WipeRequired || _app.EraseAnyway;
+        var erase = _app.WillErase;
         var d = new ContentDialog
         {
             XamlRoot = XamlRoot,
@@ -89,7 +89,7 @@ public sealed partial class InstallPage : Page, IWizardPage
         var o = new InstallOptions
         {
             Options = _app.IncludeTwrp ? ["twrp"] : [],
-            Wipe = _app.WipeRequired || _app.EraseAnyway,
+            Wipe = _app.WillErase,
             BackupFirst = _app.BackupFirst,
             DryRun = _app.DryRun,
         };

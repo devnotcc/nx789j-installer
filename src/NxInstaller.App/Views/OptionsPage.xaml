@@ -21,9 +21,12 @@
                         <FontIcon Glyph="&#xE74D;" FontSize="16" Foreground="{ThemeResource SystemFillColorCriticalBrush}" />
                     </Border>
                     <StackPanel Grid.Column="1" Spacing="8">
-                        <TextBlock Text="Everything on the phone will be erased" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                        <TextBlock x:Name="WipeTitle" Text="Everything on the phone will be erased" Style="{StaticResource BodyStrongTextBlockStyle}" />
                         <TextBlock x:Name="WipeReason" TextWrapping="Wrap" Opacity="0.85" />
                         <CheckBox x:Name="WipeConfirm" Content="Erase the phone's apps, photos and files" Checked="Changed" Unchecked="Changed" />
+                        <CheckBox x:Name="IgnoreWipe" Content="Ignore wipe: keep data anyway (experts only)" Checked="IgnoreWipeChanged" Unchecked="IgnoreWipeChanged" />
+                        <InfoBar x:Name="IgnoreWipeWarning" IsOpen="False" IsClosable="False" Severity="Error" Title="This can boot loop or soft-brick the phone"
+                                 Message="Only use this when the phone already runs the same system and the app just can't tell. If the data partition was made by a different system or encryption, the phone will boot loop, hang on the logo or land in recovery asking to format data, and you will lose your data anyway. Keep TWRP and a backup handy." />
                     </StackPanel>
                 </Grid>
             </Border>

@@ -33,10 +33,12 @@ public sealed partial class AppServices : ObservableObject
     [ObservableProperty] public partial bool WipeConfirmed { get; set; }
     [ObservableProperty] public partial bool BackupFirst { get; set; } = true;
     [ObservableProperty] public partial bool EraseAnyway { get; set; }
+    /// <summary>Expert override: skip the data erase the installer asked for (risk of a boot loop until data is formatted).</summary>
+    [ObservableProperty] public partial bool IgnoreWipe { get; set; }
     /// <summary>The user says the phone (in EDL or fastboot, where its system can't be seen) already runs the selected system.</summary>
     [ObservableProperty] public partial bool AlreadyRunsIt { get; set; }
     // a claim about one system never carries over to another
-    partial void OnSelectedChanged(CatalogItem? value) => AlreadyRunsIt = false;
+    partial void OnSelectedChanged(CatalogItem? value) { AlreadyRunsIt = false; IgnoreWipe = false; }
     /// <summary>Go through every step, including EDL, but write nothing to the phone.</summary>
     [ObservableProperty] public partial bool DryRun { get; set; }
 
@@ -62,6 +64,9 @@ public sealed partial class AppServices : ObservableObject
     public bool WipeRequired => Selected?.Package is { } p && p.Manifest.Kind == PackageKind.Android
         && Core.Install.InstallPlanner.NeedsWipe(p.Manifest,
             CurrentFamily ?? (OsUnseen && AlreadyRunsIt ? p.Manifest.Wipe.UnlessFamily.FirstOrDefault() : null));
+
+    /// <summary>Whether this install formats metadata + userdata, after the user's choices.</summary>
+    public bool WillErase => (WipeRequired && !IgnoreWipe) || EraseAnyway;
 
     /// <summary>The phone is connected in a mode where its system can't be seen (EDL, fastboot).</summary>
     public bool OsUnseen => Phone.Mode is PhoneMode.Edl or PhoneMode.Fastboot;

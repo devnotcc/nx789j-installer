@@ -22,7 +22,7 @@ public sealed partial class OptionsPage : Page, IWizardPage
     public string PrimaryText => Dry.IsOn ? "Start test run" : "Next";
     public bool CanContinue => _app.IsLinux
         ? _app.LinuxPasswordHash is not null || Dry.IsOn
-        : !_app.WipeRequired || WipeConfirm.IsChecked == true || Dry.IsOn;
+        : !_app.WipeRequired || WipeConfirm.IsChecked == true || _app.IgnoreWipe || Dry.IsOn;
 
     const int MinPassword = 4;
     public event EventHandler? StateChanged;
@@ -51,14 +51,21 @@ public sealed partial class OptionsPage : Page, IWizardPage
         _app.LinuxPasswordHash = null;
         LinuxPassword.Password = LinuxPassword2.Password = "";
         PasswordHint.Text = $"At least {MinPassword} characters.";
-        var current = MainWindow.OsName(_app.Phone.Os);
-        WipeReason.Text = _app.OsUnseen
+        // in EDL/fastboot the OS isn't seen: if the user says it already runs this system, name it
+        var current = _app.OsUnseen && _app.AlreadyRunsIt ? m?.Name : MainWindow.OsName(_app.Phone.Os);
+        WipeReason.Text = _app.IgnoreWipe
+            ? $"The installer would normally format the data partition here. It will be left as it is, so the phone only starts if the data was made by {m?.Name}."
+            : _app.OsUnseen
             ? $"This app can't see what the phone runs, so the data partition is formatted for {m?.Name}."
             : _app.CurrentFamily is null
             ? $"The phone runs {current}. {m?.Name} uses different encryption, so the data partition is formatted."
             : $"Moving from {current} to {m?.Name} needs a clean data partition.";
         KeepReason.Text = $"The phone already runs {current}, so this is an update. Turn this on to start fresh.";
         WipeConfirm.IsChecked = _app.WipeConfirmed;
+        IgnoreWipe.IsChecked = _app.IgnoreWipe;
+        WipeConfirm.IsEnabled = !_app.IgnoreWipe;
+        IgnoreWipeWarning.IsOpen = _app.IgnoreWipe;
+        WipeTitle.Text = _app.IgnoreWipe ? "Data will NOT be erased (wipe ignored)" : "Everything on the phone will be erased";
         EraseAnyway.IsOn = _app.EraseAnyway;
 
         var hasTwrp = m?.Images.Any(i => i.Option == "twrp") == true;
@@ -76,6 +83,15 @@ public sealed partial class OptionsPage : Page, IWizardPage
         if (_loading) return;
         _app.AlreadyRunsIt = AlreadyRuns.IsOn;
         _app.WipeConfirmed = false; // the erase card comes and goes: never carry a tick over
+        _app.IgnoreWipe = false;
+        Load();
+    }
+
+    void IgnoreWipeChanged(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        _app.IgnoreWipe = IgnoreWipe.IsChecked == true;
+        if (_app.IgnoreWipe) _app.WipeConfirmed = false; // the two ticks are opposites
         Load();
     }
 
@@ -121,7 +137,7 @@ public sealed partial class OptionsPage : Page, IWizardPage
             var label = img.Slot == SlotTarget.Active ? $"{img.Partition} (active slot)" : img.Partition;
             WriteList.Children.Add(Line(label, Size(img.Size)));
         }
-        if (_app.WipeRequired || _app.EraseAnyway) WriteList.Children.Add(Line("metadata, userdata", "erased"));
+        if (_app.WillErase) WriteList.Children.Add(Line("metadata, userdata", "erased"));
         foreach (var f in m.Files) WriteList.Children.Add(Line($"{LinuxAgent.InstallDir}/{f.File}", Size(f.Size)));
         if (m.Kind == PackageKind.Linux)
             WriteList.Children.Add(Line($"{LinuxAgent.InstallDir}/{LinuxAgent.Image} grown to", $"{_app.LinuxDiskGb:0} GB"));
